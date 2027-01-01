@@ -148,18 +148,18 @@ export default function HeroCountdown({
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <Reveal>
-              <div className="flex flex-wrap items-center gap-3">
-                <img
-                  src={activeLogo}
-                  alt="Logo Resmi Acara"
-                  className="h-10 w-auto object-contain transition-transform duration-300 hover:scale-105"
-                />
-                <span className="font-script text-xl font-medium text-[#0F766E]">
+              <div className="inline-flex items-center gap-2.5 border-b border-teal-900/20 pb-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#DC1E25]" />
+                <span className="font-editorial text-xs font-semibold uppercase tracking-[0.22em] text-[#0F766E]">
+                  Edisi Spesial 20 Tahun
+                </span>
+                <span className="text-teal-900/30">•</span>
+                <span className="font-editorial text-sm font-semibold italic text-[#14532D]">
                   {meta.decorativeSubtitle}
                 </span>
               </div>
 
-              <h1 className="font-display mt-3 text-3xl font-semibold tracking-tight text-[#14532D] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+              <h1 className="font-editorial mt-3 text-4xl font-bold italic leading-[1.08] tracking-[-0.015em] text-[#14532D] sm:text-5xl lg:text-[52px]">
                 {meta.title}
               </h1>
 

@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Caveat, Geist_Mono } from "next/font/google";
+import {
+  Plus_Jakarta_Sans,
+  Caveat,
+  Geist_Mono,
+  Playfair_Display,
+} from "next/font/google";
 import "./globals.css";
 import CopyrightWatermark from "@/components/CopyrightWatermark";
 
@@ -7,6 +12,13 @@ const jakartaSans = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+const playfairDisplay = Playfair_Display({
+  variable: "--font-editorial",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  style: ["normal", "italic"],
 });
 
 const caveat = Caveat({
@@ -30,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${jakartaSans.variable} ${caveat.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
+      className={`${jakartaSans.variable} ${playfairDisplay.variable} ${caveat.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#FDFBF7] text-[#17252A] font-sans">
         <div className="flex-1">{children}</div>

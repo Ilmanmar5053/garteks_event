@@ -5,6 +5,7 @@
   --color-foreground: #17252a;
   --font-sans: var(--font-jakarta);
   --font-display: var(--font-jakarta);
+  --font-editorial: var(--font-editorial);
   --font-script: var(--font-caveat);
   --font-mono: var(--font-geist-mono);
 }
@@ -32,6 +33,10 @@ h3,
 
 .font-script {
   font-family: var(--font-caveat), cursive;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
 }
 
 /* Cinematic slow zoom & gentle pan for real beach hero photograph */
