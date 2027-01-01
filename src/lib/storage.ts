@@ -1,0 +1,535 @@
+import { supabase, isSupabaseConfigured } from "./supabase";
+import {
+  DEFAULT_MASTER_DATA,
+  DoorprizeWinner,
+  INITIAL_DEMO_SURVEYS,
+  INITIAL_DEMO_WINNERS,
+  MemberSurvey,
+  SiteMasterData,
+} from "./event-data";
+
+const LS_MASTER_KEY = "garteks20_master_data_v1";
+const LS_SURVEYS_KEY = "garteks20_surveys_v1";
+const LS_WINNERS_KEY = "garteks20_winners_v1";
+const LS_FEEDBACK_KEY = "garteks20_feedback_v1";
+
+export interface PostEventFeedback {
+  id?: string;
+  member_name: string;
+  rating: number;
+  favorite_moment: string;
+  suggestion: string;
+  created_at?: string;
+}
+
+function notifyDataChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("garteks-data-updated"));
+  }
+}
+
+async function apiGet<T>(key: string): Promise<T | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch(`/api/store?key=${encodeURIComponent(key)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function apiPost<T>(body: Record<string, unknown>): Promise<T | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/store", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMasterData(): Promise<SiteMasterData> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("site_master_data")
+      .select("data")
+      .eq("key", "main")
+      .maybeSingle();
+    if (!error && data?.data) {
+      const partial = data.data as Partial<SiteMasterData>;
+      return {
+        ...DEFAULT_MASTER_DATA,
+        ...partial,
+        eventMeta: {
+          ...DEFAULT_MASTER_DATA.eventMeta,
+          ...(partial.eventMeta ?? {}),
+        },
+      };
+    }
+  }
+
+  const shared = await apiGet<SiteMasterData>("masterData");
+  if (shared) return shared;
+
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LS_MASTER_KEY);
+    if (raw) {
+      try {
+        const partial = JSON.parse(raw) as Partial<SiteMasterData>;
+        return {
+          ...DEFAULT_MASTER_DATA,
+          ...partial,
+          eventMeta: {
+            ...DEFAULT_MASTER_DATA.eventMeta,
+            ...(partial.eventMeta ?? {}),
+          },
+        };
+      } catch {
+        // fallback
+      }
+    }
+  }
+  return DEFAULT_MASTER_DATA;
+}
+
+export async function saveMasterData(
+  payload: SiteMasterData
+): Promise<{ ok: boolean; error: string | null }> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from("site_master_data").upsert(
+      {
+        key: "main",
+        data: payload,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" }
+    );
+    if (error) return { ok: false, error: error.message };
+  } else {
+    await apiPost({ action: "saveMasterData", payload });
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(LS_MASTER_KEY, JSON.stringify(payload));
+    } catch {
+      // shared server file already saved
+    }
+    window.dispatchEvent(new Event("garteks-master-updated"));
+  }
+  return { ok: true, error: null };
+}
+
+export async function resetMasterData(): Promise<SiteMasterData> {
+  await saveMasterData(DEFAULT_MASTER_DATA);
+  return DEFAULT_MASTER_DATA;
+}
+
+export async function fetchSurveys(): Promise<MemberSurvey[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("members_survey")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error && data) return data as MemberSurvey[];
+  }
+
+  const shared = await apiGet<MemberSurvey[]>("surveys");
+  if (shared) return shared;
+
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LS_SURVEYS_KEY);
+    if (raw) {
+      try {
+        return JSON.parse(raw) as MemberSurvey[];
+      } catch {
+        // fallback
+      }
+    }
+  }
+  return INITIAL_DEMO_SURVEYS;
+}
+
+export async function submitSurvey(
+  payload: Omit<MemberSurvey, "id" | "created_at">
+): Promise<{ data: MemberSurvey | null; error: string | null }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("members_survey")
+      .insert([payload])
+      .select()
+      .single();
+    if (error) return { data: null, error: error.message };
+    notifyDataChanged();
+    return { data: data as MemberSurvey, error: null };
+  }
+
+  const res = await apiPost<{ data: MemberSurvey | null; error: string | null }>({
+    action: "submitSurvey",
+    payload,
+  });
+  if (res?.data) {
+    notifyDataChanged();
+    return res;
+  }
+
+  const newItem: MemberSurvey = {
+    ...payload,
+    id: `local-${Date.now()}`,
+    created_at: new Date().toISOString(),
+  };
+
+  if (typeof window !== "undefined") {
+    const existing = await fetchSurveys();
+    localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([newItem, ...existing]));
+    notifyDataChanged();
+  }
+  return { data: newItem, error: null };
+}
+
+export async function toggleCheckIn(
+  ticketCode: string,
+  nextState: boolean
+): Promise<boolean> {
+  const checkedInAt = nextState ? new Date().toISOString() : null;
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("members_survey")
+      .update({ is_checked_in: nextState, checked_in_at: checkedInAt })
+      .eq("ticket_code", ticketCode);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  const res = await apiPost<{ ok: boolean }>({
+    action: "toggleCheckIn",
+    ticketCode,
+    nextState,
+  });
+  if (res?.ok) {
+    notifyDataChanged();
+    return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const existing = await fetchSurveys();
+    const updated = existing.map((item) =>
+      item.ticket_code === ticketCode
+        ? { ...item, is_checked_in: nextState, checked_in_at: checkedInAt }
+        : item
+    );
+    localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify(updated));
+    notifyDataChanged();
+    return true;
+  }
+  return false;
+}
+
+export async function bulkToggleCheckIn(
+  ticketCodes: string[],
+  nextState: boolean
+): Promise<boolean> {
+  if (ticketCodes.length === 0) return true;
+  const checkedInAt = nextState ? new Date().toISOString() : null;
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("members_survey")
+      .update({ is_checked_in: nextState, checked_in_at: checkedInAt })
+      .in("ticket_code", ticketCodes);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  const res = await apiPost<{ ok: boolean }>({
+    action: "bulkToggleCheckIn",
+    ticketCodes,
+    nextState,
+  });
+  if (res?.ok) {
+    notifyDataChanged();
+    return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const codeSet = new Set(ticketCodes);
+    const existing = await fetchSurveys();
+    const updated = existing.map((item) =>
+      codeSet.has(item.ticket_code)
+        ? { ...item, is_checked_in: nextState, checked_in_at: checkedInAt }
+        : item
+    );
+    localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify(updated));
+    notifyDataChanged();
+    return true;
+  }
+  return false;
+}
+
+export async function fetchWinners(): Promise<DoorprizeWinner[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("doorprize_winners")
+      .select("*")
+      .order("drawn_at", { ascending: false });
+    if (!error && data) return data as DoorprizeWinner[];
+  }
+
+  const shared = await apiGet<DoorprizeWinner[]>("winners");
+  if (shared) return shared;
+
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LS_WINNERS_KEY);
+    if (raw) {
+      try {
+        return JSON.parse(raw) as DoorprizeWinner[];
+      } catch {
+        // fallback
+      }
+    }
+  }
+  return INITIAL_DEMO_WINNERS;
+}
+
+export async function addWinner(
+  winner: Omit<DoorprizeWinner, "id" | "drawn_at">
+): Promise<DoorprizeWinner | null> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("doorprize_winners")
+      .insert([winner])
+      .select()
+      .single();
+    if (!error && data) {
+      notifyDataChanged();
+      return data as DoorprizeWinner;
+    }
+    return null;
+  }
+
+  const res = await apiPost<{ data: DoorprizeWinner }>({
+    action: "addWinner",
+    payload: winner,
+  });
+  if (res?.data) {
+    notifyDataChanged();
+    return res.data;
+  }
+
+  const newWinner: DoorprizeWinner = {
+    ...winner,
+    id: `win-${Date.now()}`,
+    drawn_at: new Date().toISOString(),
+  };
+
+  if (typeof window !== "undefined") {
+    const existing = await fetchWinners();
+    localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([newWinner, ...existing]));
+    notifyDataChanged();
+  }
+  return newWinner;
+}
+
+export async function updateWinnerClaimStatus(
+  id: string,
+  status: "Sudah Diambil" | "Menunggu Pengambilan"
+): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("doorprize_winners")
+      .update({ claim_status: status })
+      .eq("id", id);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  const res = await apiPost<{ ok: boolean }>({
+    action: "updateWinnerClaimStatus",
+    id,
+    status,
+  });
+  if (res?.ok) {
+    notifyDataChanged();
+    return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const existing = await fetchWinners();
+    const updated = existing.map((w) =>
+      w.id === id ? { ...w, claim_status: status } : w
+    );
+    localStorage.setItem(LS_WINNERS_KEY, JSON.stringify(updated));
+    notifyDataChanged();
+    return true;
+  }
+  return false;
+}
+
+export async function deleteWinner(id: string): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("doorprize_winners")
+      .delete()
+      .eq("id", id);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  const res = await apiPost<{ ok: boolean }>({ action: "deleteWinner", id });
+  if (res?.ok) {
+    notifyDataChanged();
+    return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const existing = await fetchWinners();
+    localStorage.setItem(
+      LS_WINNERS_KEY,
+      JSON.stringify(existing.filter((w) => w.id !== id))
+    );
+    notifyDataChanged();
+    return true;
+  }
+  return false;
+}
+
+export async function clearAllSurveys(): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("members_survey")
+      .delete()
+      .neq("ticket_code", "");
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  await apiPost({ action: "clearAllSurveys" });
+  if (typeof window !== "undefined") {
+    localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([]));
+    notifyDataChanged();
+  }
+  return true;
+}
+
+export async function clearAllWinners(): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("doorprize_winners")
+      .delete()
+      .neq("ticket_code", "");
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  await apiPost({ action: "clearAllWinners" });
+  if (typeof window !== "undefined") {
+    localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([]));
+    notifyDataChanged();
+  }
+  return true;
+}
+
+export async function clearAllOperationalData(): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const [a, b] = await Promise.all([clearAllSurveys(), clearAllWinners()]);
+    return a && b;
+  }
+
+  await apiPost({ action: "clearAllOperationalData" });
+  if (typeof window !== "undefined") {
+    localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([]));
+    localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([]));
+    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify([]));
+    notifyDataChanged();
+  }
+  return true;
+}
+
+export async function fetchFeedback(): Promise<PostEventFeedback[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from("post_event_feedback")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error && data) return data as PostEventFeedback[];
+  }
+
+  const shared = await apiGet<PostEventFeedback[]>("feedback");
+  if (shared) return shared;
+
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LS_FEEDBACK_KEY);
+    if (raw) {
+      try {
+        return JSON.parse(raw) as PostEventFeedback[];
+      } catch {
+        // fallback
+      }
+    }
+  }
+  return [];
+}
+
+export async function clearAllFeedback(): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("post_event_feedback")
+      .delete()
+      .gte("rating", 0);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  await apiPost({ action: "clearAllFeedback" });
+  if (typeof window !== "undefined") {
+    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify([]));
+    notifyDataChanged();
+  }
+  return true;
+}
+
+export async function submitFeedback(
+  payload: Omit<PostEventFeedback, "id" | "created_at">
+): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from("post_event_feedback")
+      .insert([payload]);
+    if (!error) notifyDataChanged();
+    return !error;
+  }
+
+  const res = await apiPost<{ ok: boolean }>({
+    action: "submitFeedback",
+    payload,
+  });
+  if (res?.ok) {
+    notifyDataChanged();
+    return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LS_FEEDBACK_KEY);
+    const existing: PostEventFeedback[] = raw ? JSON.parse(raw) : [];
+    const updated = [
+      {
+        ...payload,
+        id: `fb-${Date.now()}`,
+        created_at: new Date().toISOString(),
+      },
+      ...existing,
+    ];
+    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify(updated));
+    return true;
+  }
+  return false;
+}
