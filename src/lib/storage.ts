@@ -9,6 +9,7 @@ import {
 } from "./event-data";
 
 const LS_MASTER_KEY = "garteks20_master_data_v1";
+const LS_MASTER_OVERRIDE_KEY = "garteks20_master_local_override_v1";
 const LS_SURVEYS_KEY = "garteks20_surveys_v1";
 const LS_WINNERS_KEY = "garteks20_winners_v1";
 const LS_FEEDBACK_KEY = "garteks20_feedback_v1";
@@ -76,6 +77,28 @@ export async function fetchMasterData(): Promise<SiteMasterData> {
     }
   }
 
+  if (
+    typeof window !== "undefined" &&
+    localStorage.getItem(LS_MASTER_OVERRIDE_KEY) === "1"
+  ) {
+    const rawOverride = localStorage.getItem(LS_MASTER_KEY);
+    if (rawOverride) {
+      try {
+        const partial = JSON.parse(rawOverride) as Partial<SiteMasterData>;
+        return {
+          ...DEFAULT_MASTER_DATA,
+          ...partial,
+          eventMeta: {
+            ...DEFAULT_MASTER_DATA.eventMeta,
+            ...(partial.eventMeta ?? {}),
+          },
+        };
+      } catch {
+        // fallback to server/default
+      }
+    }
+  }
+
   const shared = await apiGet<SiteMasterData>("masterData");
   if (shared) return shared;
 
@@ -103,6 +126,8 @@ export async function fetchMasterData(): Promise<SiteMasterData> {
 export async function saveMasterData(
   payload: SiteMasterData
 ): Promise<{ ok: boolean; error: string | null }> {
+  let savedToServer = false;
+
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.from("site_master_data").upsert(
       {
@@ -113,13 +138,23 @@ export async function saveMasterData(
       { onConflict: "key" }
     );
     if (error) return { ok: false, error: error.message };
+    savedToServer = true;
   } else {
-    await apiPost({ action: "saveMasterData", payload });
+    const res = await apiPost<{ ok?: boolean; readonly?: boolean }>({
+      action: "saveMasterData",
+      payload,
+    });
+    savedToServer = Boolean(res?.ok);
   }
 
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(LS_MASTER_KEY, JSON.stringify(payload));
+      if (savedToServer) {
+        localStorage.removeItem(LS_MASTER_OVERRIDE_KEY);
+      } else {
+        localStorage.setItem(LS_MASTER_OVERRIDE_KEY, "1");
+      }
     } catch {
       // shared server file already saved
     }
