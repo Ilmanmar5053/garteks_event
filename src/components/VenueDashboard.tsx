@@ -4,6 +4,13 @@ import { ExternalLink } from "lucide-react";
 import { EventMeta, VenueZone } from "@/lib/event-data";
 import Reveal from "./Reveal";
 
+function normalizeExternalUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return "#venue";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export default function VenueDashboard({
   meta,
   zones,
@@ -11,6 +18,8 @@ export default function VenueDashboard({
   meta: EventMeta;
   zones: VenueZone[];
 }) {
+  const mapsHref = normalizeExternalUrl(meta.mapsUrl);
+
   return (
     <section id="venue" className="bg-[#FDFBF7] py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -25,7 +34,7 @@ export default function VenueDashboard({
               </h2>
             </div>
             <a
-              href={meta.mapsUrl}
+              href={mapsHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 self-start rounded-full bg-[#0284C7] px-5 py-2.5 text-xs font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0369A1]"

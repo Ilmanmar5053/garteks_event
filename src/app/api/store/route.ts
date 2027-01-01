@@ -25,25 +25,28 @@ const EMPTY_DB: LocalDb = {
   feedback: [],
 };
 
-async function readDb(): Promise<LocalDb> {
+async function readDb(): Promise<{ db: LocalDb; exists: boolean }> {
   try {
     const raw = await fs.readFile(DB_FILE, "utf-8");
     const parsed = JSON.parse(raw) as Partial<LocalDb>;
     return {
-      masterData: {
-        ...DEFAULT_MASTER_DATA,
-        ...(parsed.masterData ?? {}),
-        eventMeta: {
-          ...DEFAULT_MASTER_DATA.eventMeta,
-          ...(parsed.masterData?.eventMeta ?? {}),
+      exists: true,
+      db: {
+        masterData: {
+          ...DEFAULT_MASTER_DATA,
+          ...(parsed.masterData ?? {}),
+          eventMeta: {
+            ...DEFAULT_MASTER_DATA.eventMeta,
+            ...(parsed.masterData?.eventMeta ?? {}),
+          },
         },
+        surveys: Array.isArray(parsed.surveys) ? parsed.surveys : [],
+        winners: Array.isArray(parsed.winners) ? parsed.winners : [],
+        feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
       },
-      surveys: Array.isArray(parsed.surveys) ? parsed.surveys : [],
-      winners: Array.isArray(parsed.winners) ? parsed.winners : [],
-      feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
     };
   } catch {
-    return { ...EMPTY_DB };
+    return { exists: false, db: { ...EMPTY_DB } };
   }
 }
 
@@ -52,9 +55,20 @@ async function writeDb(db: LocalDb): Promise<void> {
   await fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf-8");
 }
 
+function isReadOnlyFsError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: string }).code;
+  return code === "EROFS" || code === "EACCES" || code === "EPERM";
+}
+
 export async function GET(req: NextRequest) {
   const key = req.nextUrl.searchParams.get("key") || "all";
-  const db = await readDb();
+  const { db, exists } = await readDb();
+  if (!exists) {
+    return NextResponse.json(null, {
+      headers: { "X-Store-Exists": "false" },
+    });
+  }
   if (key === "masterData") return NextResponse.json(db.masterData);
   if (key === "surveys") return NextResponse.json(db.surveys);
   if (key === "winners") return NextResponse.json(db.winners);
@@ -74,11 +88,19 @@ export async function POST(req: NextRequest) {
       status?: "Sudah Diambil" | "Menunggu Pengambilan";
     };
 
-    const db = await readDb();
+    const { db } = await readDb();
 
     switch (body.action) {
       case "saveMasterData": {
-        db.masterData = body.payload as SiteMasterData;
+        const incoming = body.payload as Partial<SiteMasterData>;
+        db.masterData = {
+          ...DEFAULT_MASTER_DATA,
+          ...incoming,
+          eventMeta: {
+            ...DEFAULT_MASTER_DATA.eventMeta,
+            ...(incoming?.eventMeta ?? {}),
+          },
+        };
         await writeDb(db);
         return NextResponse.json({ ok: true });
       }
@@ -175,6 +197,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }
   } catch (err) {
+    if (isReadOnlyFsError(err)) {
+      return NextResponse.json({
+        ok: false,
+        readonly: true,
+        error:
+          "Filesystem server read-only (Vercel). Hubungkan Supabase untuk sinkronisasi lintas perangkat.",
+      });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Server error" },
       { status: 500 }
