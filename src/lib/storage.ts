@@ -11,8 +11,36 @@ import {
 const LS_MASTER_KEY = "garteks20_master_data_v1";
 const LS_MASTER_OVERRIDE_KEY = "garteks20_master_local_override_v1";
 const LS_SURVEYS_KEY = "garteks20_surveys_v1";
+const LS_SURVEYS_OVERRIDE_KEY = "garteks20_surveys_local_override_v1";
 const LS_WINNERS_KEY = "garteks20_winners_v1";
+const LS_WINNERS_OVERRIDE_KEY = "garteks20_winners_local_override_v1";
 const LS_FEEDBACK_KEY = "garteks20_feedback_v1";
+const LS_FEEDBACK_OVERRIDE_KEY = "garteks20_feedback_local_override_v1";
+
+function readLocalOverride<T>(key: string, overrideKey: string): T | null {
+  if (typeof window === "undefined") return null;
+  if (localStorage.getItem(overrideKey) !== "1") return null;
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function setLocalOverride(overrideKey: string, active: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (active) {
+      localStorage.setItem(overrideKey, "1");
+    } else {
+      localStorage.removeItem(overrideKey);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface PostEventFeedback {
   id?: string;
@@ -177,6 +205,12 @@ export async function fetchSurveys(): Promise<MemberSurvey[]> {
     if (!error && data) return data as MemberSurvey[];
   }
 
+  const localOverride = readLocalOverride<MemberSurvey[]>(
+    LS_SURVEYS_KEY,
+    LS_SURVEYS_OVERRIDE_KEY
+  );
+  if (localOverride !== null) return localOverride;
+
   const shared = await apiGet<MemberSurvey[]>("surveys");
   if (shared) return shared;
 
@@ -207,13 +241,19 @@ export async function submitSurvey(
     return { data: data as MemberSurvey, error: null };
   }
 
-  const res = await apiPost<{ data: MemberSurvey | null; error: string | null }>({
+  const existing = await fetchSurveys();
+  const res = await apiPost<{
+    data?: MemberSurvey | null;
+    error?: string | null;
+    readonly?: boolean;
+  }>({
     action: "submitSurvey",
     payload,
   });
   if (res?.data) {
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, false);
     notifyDataChanged();
-    return res;
+    return { data: res.data, error: res.error ?? null };
   }
 
   const newItem: MemberSurvey = {
@@ -223,8 +263,8 @@ export async function submitSurvey(
   };
 
   if (typeof window !== "undefined") {
-    const existing = await fetchSurveys();
     localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([newItem, ...existing]));
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, true);
     notifyDataChanged();
   }
   return { data: newItem, error: null };
@@ -245,24 +285,26 @@ export async function toggleCheckIn(
     return !error;
   }
 
-  const res = await apiPost<{ ok: boolean }>({
+  const existing = await fetchSurveys();
+  const res = await apiPost<{ ok?: boolean }>({
     action: "toggleCheckIn",
     ticketCode,
     nextState,
   });
   if (res?.ok) {
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, false);
     notifyDataChanged();
     return true;
   }
 
   if (typeof window !== "undefined") {
-    const existing = await fetchSurveys();
     const updated = existing.map((item) =>
       item.ticket_code === ticketCode
         ? { ...item, is_checked_in: nextState, checked_in_at: checkedInAt }
         : item
     );
     localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify(updated));
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, true);
     notifyDataChanged();
     return true;
   }
@@ -285,25 +327,27 @@ export async function bulkToggleCheckIn(
     return !error;
   }
 
-  const res = await apiPost<{ ok: boolean }>({
+  const existing = await fetchSurveys();
+  const res = await apiPost<{ ok?: boolean }>({
     action: "bulkToggleCheckIn",
     ticketCodes,
     nextState,
   });
   if (res?.ok) {
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, false);
     notifyDataChanged();
     return true;
   }
 
   if (typeof window !== "undefined") {
     const codeSet = new Set(ticketCodes);
-    const existing = await fetchSurveys();
     const updated = existing.map((item) =>
       codeSet.has(item.ticket_code)
         ? { ...item, is_checked_in: nextState, checked_in_at: checkedInAt }
         : item
     );
     localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify(updated));
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, true);
     notifyDataChanged();
     return true;
   }
@@ -318,6 +362,12 @@ export async function fetchWinners(): Promise<DoorprizeWinner[]> {
       .order("drawn_at", { ascending: false });
     if (!error && data) return data as DoorprizeWinner[];
   }
+
+  const localOverride = readLocalOverride<DoorprizeWinner[]>(
+    LS_WINNERS_KEY,
+    LS_WINNERS_OVERRIDE_KEY
+  );
+  if (localOverride !== null) return localOverride;
 
   const shared = await apiGet<DoorprizeWinner[]>("winners");
   if (shared) return shared;
@@ -351,11 +401,13 @@ export async function addWinner(
     return null;
   }
 
-  const res = await apiPost<{ data: DoorprizeWinner }>({
+  const existing = await fetchWinners();
+  const res = await apiPost<{ data?: DoorprizeWinner }>({
     action: "addWinner",
     payload: winner,
   });
   if (res?.data) {
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, false);
     notifyDataChanged();
     return res.data;
   }
@@ -367,8 +419,8 @@ export async function addWinner(
   };
 
   if (typeof window !== "undefined") {
-    const existing = await fetchWinners();
     localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([newWinner, ...existing]));
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, true);
     notifyDataChanged();
   }
   return newWinner;
@@ -387,22 +439,24 @@ export async function updateWinnerClaimStatus(
     return !error;
   }
 
-  const res = await apiPost<{ ok: boolean }>({
+  const existing = await fetchWinners();
+  const res = await apiPost<{ ok?: boolean }>({
     action: "updateWinnerClaimStatus",
     id,
     status,
   });
   if (res?.ok) {
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, false);
     notifyDataChanged();
     return true;
   }
 
   if (typeof window !== "undefined") {
-    const existing = await fetchWinners();
     const updated = existing.map((w) =>
       w.id === id ? { ...w, claim_status: status } : w
     );
     localStorage.setItem(LS_WINNERS_KEY, JSON.stringify(updated));
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, true);
     notifyDataChanged();
     return true;
   }
@@ -419,18 +473,20 @@ export async function deleteWinner(id: string): Promise<boolean> {
     return !error;
   }
 
-  const res = await apiPost<{ ok: boolean }>({ action: "deleteWinner", id });
+  const existing = await fetchWinners();
+  const res = await apiPost<{ ok?: boolean }>({ action: "deleteWinner", id });
   if (res?.ok) {
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, false);
     notifyDataChanged();
     return true;
   }
 
   if (typeof window !== "undefined") {
-    const existing = await fetchWinners();
     localStorage.setItem(
       LS_WINNERS_KEY,
       JSON.stringify(existing.filter((w) => w.id !== id))
     );
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, true);
     notifyDataChanged();
     return true;
   }
@@ -447,9 +503,10 @@ export async function clearAllSurveys(): Promise<boolean> {
     return !error;
   }
 
-  await apiPost({ action: "clearAllSurveys" });
+  const res = await apiPost<{ ok?: boolean }>({ action: "clearAllSurveys" });
   if (typeof window !== "undefined") {
     localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([]));
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, !res?.ok);
     notifyDataChanged();
   }
   return true;
@@ -465,9 +522,10 @@ export async function clearAllWinners(): Promise<boolean> {
     return !error;
   }
 
-  await apiPost({ action: "clearAllWinners" });
+  const res = await apiPost<{ ok?: boolean }>({ action: "clearAllWinners" });
   if (typeof window !== "undefined") {
     localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([]));
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, !res?.ok);
     notifyDataChanged();
   }
   return true;
@@ -479,11 +537,17 @@ export async function clearAllOperationalData(): Promise<boolean> {
     return a && b;
   }
 
-  await apiPost({ action: "clearAllOperationalData" });
+  const res = await apiPost<{ ok?: boolean }>({
+    action: "clearAllOperationalData",
+  });
   if (typeof window !== "undefined") {
     localStorage.setItem(LS_SURVEYS_KEY, JSON.stringify([]));
     localStorage.setItem(LS_WINNERS_KEY, JSON.stringify([]));
     localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify([]));
+    const needOverride = !res?.ok;
+    setLocalOverride(LS_SURVEYS_OVERRIDE_KEY, needOverride);
+    setLocalOverride(LS_WINNERS_OVERRIDE_KEY, needOverride);
+    setLocalOverride(LS_FEEDBACK_OVERRIDE_KEY, needOverride);
     notifyDataChanged();
   }
   return true;
@@ -497,6 +561,12 @@ export async function fetchFeedback(): Promise<PostEventFeedback[]> {
       .order("created_at", { ascending: false });
     if (!error && data) return data as PostEventFeedback[];
   }
+
+  const localOverride = readLocalOverride<PostEventFeedback[]>(
+    LS_FEEDBACK_KEY,
+    LS_FEEDBACK_OVERRIDE_KEY
+  );
+  if (localOverride !== null) return localOverride;
 
   const shared = await apiGet<PostEventFeedback[]>("feedback");
   if (shared) return shared;
@@ -524,9 +594,10 @@ export async function clearAllFeedback(): Promise<boolean> {
     return !error;
   }
 
-  await apiPost({ action: "clearAllFeedback" });
+  const res = await apiPost<{ ok?: boolean }>({ action: "clearAllFeedback" });
   if (typeof window !== "undefined") {
     localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify([]));
+    setLocalOverride(LS_FEEDBACK_OVERRIDE_KEY, !res?.ok);
     notifyDataChanged();
   }
   return true;
@@ -543,18 +614,18 @@ export async function submitFeedback(
     return !error;
   }
 
-  const res = await apiPost<{ ok: boolean }>({
+  const existing = await fetchFeedback();
+  const res = await apiPost<{ ok?: boolean }>({
     action: "submitFeedback",
     payload,
   });
   if (res?.ok) {
+    setLocalOverride(LS_FEEDBACK_OVERRIDE_KEY, false);
     notifyDataChanged();
     return true;
   }
 
   if (typeof window !== "undefined") {
-    const raw = localStorage.getItem(LS_FEEDBACK_KEY);
-    const existing: PostEventFeedback[] = raw ? JSON.parse(raw) : [];
     const updated = [
       {
         ...payload,
@@ -564,6 +635,8 @@ export async function submitFeedback(
       ...existing,
     ];
     localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify(updated));
+    setLocalOverride(LS_FEEDBACK_OVERRIDE_KEY, true);
+    notifyDataChanged();
     return true;
   }
   return false;
