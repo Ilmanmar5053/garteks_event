@@ -322,7 +322,7 @@ export default function HeroCountdown({
                 Progres Persiapan Tim Panitia
               </h2>
               <span className="font-script text-base font-medium text-[#0284C7]">
-                Transparansi persiapan menuju hari-H
+                Rangkaian planning, survei, meeting & persiapan menuju hari-H
               </span>
             </div>
 
@@ -342,7 +342,7 @@ export default function HeroCountdown({
                         : "border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
                       {isDone && (
                         <>
                           <CheckCircle2 className="h-3 w-3 text-[#15803D]" />
@@ -368,6 +368,11 @@ export default function HeroCountdown({
                         </>
                       )}
                     </div>
+                    {m.date && (
+                      <p className="mt-0.5 font-mono text-[10px] font-semibold text-[#0284C7]">
+                        {m.date}
+                      </p>
+                    )}
                     <h3 className="mt-0.5 text-xs font-semibold text-[#17252A]">
                       {m.title}
                     </h3>

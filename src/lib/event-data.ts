@@ -20,6 +20,7 @@ export interface EventMeta {
 export interface PrepMilestone {
   id: string;
   step: string;
+  date?: string;
   title: string;
   detail: string;
   status: "selesai" | "berjalan" | "mendatang";

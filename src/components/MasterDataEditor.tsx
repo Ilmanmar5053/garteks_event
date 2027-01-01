@@ -229,7 +229,6 @@ export default function MasterDataEditor({
     { id: "meta", label: "Info & Logo" },
     { id: "timeline", label: "Progres Panitia", count: draft.prepTimeline.length },
     { id: "members", label: "Data Anggota (NIK)", count: draft.registeredMembers.length },
-    { id: "zones", label: "Zona Pantai", count: draft.venueZones.length },
     { id: "gallery", label: "Galeri Kenangan", count: (draft.memoryGallery ?? []).length },
     { id: "rundown", label: "Susunan Acara", count: draft.rundown.length },
     { id: "doorprize", label: "Doorprize", count: draft.doorprizes.length },
@@ -554,6 +553,14 @@ export default function MasterDataEditor({
       {/* 2. Timeline Progres Panitia (Toggle Action) */}
       {subTab === "timeline" && (
         <div className="mt-5 space-y-3">
+          <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-2.5 text-xs text-sky-900">
+            Atur rangkaian planning persiapan acara di sini — mulai dari{" "}
+            <strong>Survei Lokasi</strong>,{" "}
+            <strong>Penetapan Lokasi Fix</strong>,{" "}
+            <strong>Meeting 1, 2, 3</strong>, lengkap dengan{" "}
+            <strong>Tanggal</strong> dan <strong>Agenda</strong>. Klik{" "}
+            <strong>Simpan Data Master</strong> setelah selesai.
+          </div>
           {draft.prepTimeline.map((m, idx) => (
             <div
               key={m.id}
@@ -626,8 +633,22 @@ export default function MasterDataEditor({
                     className={INPUT_CLS}
                   />
                 </div>
-                <div className="sm:col-span-4">
-                  <label className={LABEL_CLS}>Judul Progres</label>
+                <div className="sm:col-span-2">
+                  <label className={LABEL_CLS}>Tanggal</label>
+                  <input
+                    type="text"
+                    placeholder="cth: 12 Jan 2027"
+                    value={m.date || ""}
+                    onChange={(e) => {
+                      const next = [...draft.prepTimeline];
+                      next[idx] = { ...m, date: e.target.value };
+                      setDraft({ ...draft, prepTimeline: next });
+                    }}
+                    className={`${INPUT_CLS} font-mono`}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className={LABEL_CLS}>Judul / Agenda</label>
                   <input
                     type="text"
                     value={m.title}
@@ -639,8 +660,8 @@ export default function MasterDataEditor({
                     className={`${INPUT_CLS} font-semibold`}
                   />
                 </div>
-                <div className="sm:col-span-6">
-                  <label className={LABEL_CLS}>Detail Keterangan</label>
+                <div className="sm:col-span-5">
+                  <label className={LABEL_CLS}>Detail Agenda / Keterangan</label>
                   <input
                     type="text"
                     value={m.detail}
@@ -665,8 +686,9 @@ export default function MasterDataEditor({
                   {
                     id: `prep-${Date.now()}`,
                     step: `Tahap ${draft.prepTimeline.length + 1}`,
-                    title: "Progres Baru",
-                    detail: "Keterangan progres panitia...",
+                    date: "",
+                    title: "Meeting / Agenda Baru",
+                    detail: "Agenda meeting & catatan panitia...",
                     status: "mendatang",
                   },
                 ],

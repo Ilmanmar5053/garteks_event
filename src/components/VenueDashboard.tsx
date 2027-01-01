@@ -13,15 +13,14 @@ function normalizeExternalUrl(url: string): string {
 
 export default function VenueDashboard({
   meta,
-  zones,
 }: {
   meta: EventMeta;
-  zones: VenueZone[];
+  zones?: VenueZone[];
 }) {
   const mapsHref = normalizeExternalUrl(meta.mapsUrl);
 
   return (
-    <section id="venue" className="bg-[#FDFBF7] py-16">
+    <section id="venue" className="bg-[#FDFBF7] py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <Reveal>
           <div className="flex flex-col justify-between gap-4 border-b border-teal-900/15 pb-6 sm:flex-row sm:items-end">
@@ -30,7 +29,7 @@ export default function VenueDashboard({
                 Lokasi Teduh & Pesisir
               </span>
               <h2 className="font-display mt-0.5 text-2xl font-bold tracking-tight text-[#14532D] sm:text-3xl">
-                Informasi Venue & Pembagian Zona
+                Informasi Venue & Lokasi
               </h2>
             </div>
             <a
@@ -46,7 +45,7 @@ export default function VenueDashboard({
         </Reveal>
 
         <Reveal delayMs={80}>
-          <div className="mt-8 grid gap-8 border-b border-teal-900/15 pb-10 md:grid-cols-3">
+          <div className="mt-8 grid gap-8 md:grid-cols-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-teal-800/70">
                 Lokasi Utama
@@ -67,8 +66,8 @@ export default function VenueDashboard({
                 {meta.meetingPoint}
               </p>
               <p className="mt-1 text-justify text-xs text-slate-500">
-                Peserta kendaraan pribadi dapat langsung menuju area parkir Zona
-                D.
+                Peserta kendaraan pribadi dapat langsung menuju area parkir
+                lokasi acara.
               </p>
             </div>
 
@@ -82,32 +81,6 @@ export default function VenueDashboard({
               <p className="mt-1 text-justify text-xs text-slate-500">
                 Ukuran kaos dapat dipilih saat mengisi angket kehadiran.
               </p>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal delayMs={140}>
-          <div className="mt-10">
-            <h3 className="font-display text-base font-bold text-[#14532D]">
-              Pembagian Zona Area Pantai & Taman
-            </h3>
-            <div className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-              {zones.map((zone) => (
-                <div
-                  key={zone.code}
-                  className="border-l-2 border-[#15803D] pl-4 transition-all duration-300 hover:translate-x-1 hover:border-[#0284C7]"
-                >
-                  <span className="font-mono text-xs font-extrabold tracking-wider text-[#0284C7]">
-                    {zone.code}
-                  </span>
-                  <h4 className="mt-1 text-sm font-bold text-[#17252A]">
-                    {zone.name}
-                  </h4>
-                  <p className="mt-1 text-justify text-xs leading-relaxed text-slate-600">
-                    {zone.detail}
-                  </p>
-                </div>
-              ))}
             </div>
           </div>
         </Reveal>
