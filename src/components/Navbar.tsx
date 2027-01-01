@@ -64,10 +64,10 @@ export default function Navbar({ logoUrl }: { logoUrl?: string }) {
           />
           <div className="leading-tight whitespace-nowrap">
             <span className="font-display block text-sm font-semibold tracking-tight text-[#14532D]">
-              GARTEKS 20 TAHUN
+              GARTEKS YI 20th
             </span>
             <span className="font-script block text-xs font-medium text-[#0284C7]">
-              Solidaritas & Alam Bahagia
+              Cerdas, Berani, Militan
             </span>
           </div>
         </Link>
