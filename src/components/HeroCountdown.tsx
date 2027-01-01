@@ -159,8 +159,24 @@ export default function HeroCountdown({
                 </span>
               </div>
 
-              <h1 className="font-editorial mt-3 text-4xl font-bold italic leading-[1.08] tracking-[-0.015em] text-[#14532D] sm:text-5xl lg:text-[52px]">
-                {meta.title}
+              <h1 className="font-editorial mt-3 text-4xl font-bold italic leading-[1.08] tracking-[-0.015em] sm:text-5xl lg:text-[52px]">
+                {(() => {
+                  const words = meta.title.trim().split(/\s+/);
+                  if (words.length <= 1) {
+                    return <span className="text-[#0033B8]">{meta.title}</span>;
+                  }
+                  const splitAt = Math.min(2, Math.floor(words.length / 2));
+                  return (
+                    <>
+                      <span className="text-[#0033B8]">
+                        {words.slice(0, splitAt).join(" ")}
+                      </span>{" "}
+                      <span className="text-[#DC1E25]">
+                        {words.slice(splitAt).join(" ")}
+                      </span>
+                    </>
+                  );
+                })()}
               </h1>
 
               <p className="mt-3 text-justify text-sm leading-relaxed text-slate-700 sm:text-base">
@@ -237,19 +253,47 @@ export default function HeroCountdown({
 
                 <div className="mt-4 grid grid-cols-4 gap-2 text-center">
                   {[
-                    { label: "Hari", value: timeLeft.days },
-                    { label: "Jam", value: timeLeft.hours },
-                    { label: "Menit", value: timeLeft.minutes },
-                    { label: "Detik", value: timeLeft.seconds },
+                    {
+                      label: "Hari",
+                      value: timeLeft.days,
+                      box: "border-blue-200/80 bg-gradient-to-b from-blue-50 to-blue-100/70",
+                      num: "text-[#0033B8]",
+                      lbl: "text-blue-700/80",
+                    },
+                    {
+                      label: "Jam",
+                      value: timeLeft.hours,
+                      box: "border-sky-200/80 bg-gradient-to-b from-sky-50 to-sky-100/70",
+                      num: "text-[#0369A1]",
+                      lbl: "text-sky-700/80",
+                    },
+                    {
+                      label: "Menit",
+                      value: timeLeft.minutes,
+                      box: "border-rose-200/80 bg-gradient-to-b from-rose-50 to-rose-100/70",
+                      num: "text-[#DC1E25]",
+                      lbl: "text-rose-700/80",
+                    },
+                    {
+                      label: "Detik",
+                      value: timeLeft.seconds,
+                      box: "border-emerald-200/80 bg-gradient-to-b from-emerald-50 to-emerald-100/70",
+                      num: "text-[#15803D]",
+                      lbl: "text-emerald-700/80",
+                    },
                   ].map((unit) => (
                     <div
                       key={unit.label}
-                      className="rounded-xl bg-[#F0FDF4]/90 py-2.5 transition-transform duration-300 hover:scale-105"
+                      className={`rounded-xl border py-2.5 shadow-xs transition-transform duration-300 hover:scale-105 ${unit.box}`}
                     >
-                      <div className="font-display text-2xl font-semibold text-[#14532D] sm:text-3xl">
+                      <div
+                        className={`font-display text-2xl font-extrabold tabular-nums tracking-tight sm:text-[32px] ${unit.num}`}
+                      >
                         {String(unit.value).padStart(2, "0")}
                       </div>
-                      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-800/70">
+                      <div
+                        className={`mt-0.5 text-[10px] font-bold uppercase tracking-wider ${unit.lbl}`}
+                      >
                         {unit.label}
                       </div>
                     </div>
@@ -266,45 +310,79 @@ export default function HeroCountdown({
               </div>
 
               {/* Live Compact Statistik Peserta right below Countdown */}
-              <div className="mt-3 rounded-2xl border border-white/70 bg-white/85 p-3.5 shadow-md backdrop-blur-md">
+              <div className="mt-3 rounded-2xl border border-white/80 bg-white/90 p-3.5 shadow-md backdrop-blur-md">
                 <div className="grid grid-cols-5 gap-1.5 text-center">
                   {[
-                    { label: "Total", val: totalMembers, color: "text-[#17252A]" },
-                    { label: "Ikut", val: ikutCount, color: "text-[#15803D]" },
-                    { label: "Tdk Ikut", val: tidakHadirCount, color: "text-[#DC1E25]" },
-                    { label: "Blm Isi", val: belumIsiCount, color: "text-slate-600" },
-                    { label: "+Kel.", val: totalPlusKeluarga, color: "text-[#0033B8]" },
+                    {
+                      label: "Total",
+                      val: totalMembers,
+                      color: "text-[#0033B8]",
+                      box: "border-indigo-200/90 bg-gradient-to-b from-indigo-50 to-white",
+                      lbl: "text-indigo-700/80",
+                    },
+                    {
+                      label: "Ikut",
+                      val: ikutCount,
+                      color: "text-[#15803D]",
+                      box: "border-emerald-200/90 bg-gradient-to-b from-emerald-50 to-white",
+                      lbl: "text-emerald-700/80",
+                    },
+                    {
+                      label: "Tdk Ikut",
+                      val: tidakHadirCount,
+                      color: "text-[#DC1E25]",
+                      box: "border-rose-200/90 bg-gradient-to-b from-rose-50 to-white",
+                      lbl: "text-rose-700/80",
+                    },
+                    {
+                      label: "Blm Isi",
+                      val: belumIsiCount,
+                      color: "text-[#B45309]",
+                      box: "border-amber-200/90 bg-gradient-to-b from-amber-50 to-white",
+                      lbl: "text-amber-700/80",
+                    },
+                    {
+                      label: "+Kel.",
+                      val: totalPlusKeluarga,
+                      color: "text-[#0284C7]",
+                      box: "border-sky-200/90 bg-gradient-to-b from-sky-50 to-white",
+                      lbl: "text-sky-700/80",
+                    },
                   ].map((st) => (
                     <div
                       key={st.label}
-                      className="rounded-xl bg-[#FDFBF7]/90 py-1.5 transition-transform duration-200 hover:-translate-y-0.5"
+                      className={`rounded-xl border py-2 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${st.box}`}
                     >
-                      <p className={`font-display text-lg font-semibold leading-tight ${st.color}`}>
+                      <p
+                        className={`font-display text-lg font-extrabold tabular-nums leading-tight sm:text-xl ${st.color}`}
+                      >
                         {st.val}
                       </p>
-                      <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                      <p
+                        className={`mt-0.5 text-[9px] font-bold uppercase tracking-wide ${st.lbl}`}
+                      >
                         {st.label}
                       </p>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="group flex items-center justify-between rounded-xl bg-[#F0FDF4]/95 px-3 py-1.5 transition-all hover:bg-[#F0FDF4]">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#14532D]">
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <div className="group flex items-center justify-between rounded-xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50 to-teal-50/60 px-3 py-1.5 shadow-xs transition-all hover:border-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#14532D]">
                       <Bike className="h-4 w-4 text-[#15803D] transition-transform duration-300 group-hover:translate-x-0.5" />
                       Motor
                     </span>
-                    <span className="font-mono text-sm font-bold text-[#14532D]">
+                    <span className="font-mono text-sm font-extrabold tabular-nums text-[#15803D]">
                       {motorCount}
                     </span>
                   </div>
-                  <div className="group flex items-center justify-between rounded-xl bg-[#E0F2FE]/80 px-3 py-1.5 transition-all hover:bg-[#E0F2FE]">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0033B8]">
+                  <div className="group flex items-center justify-between rounded-xl border border-blue-200/90 bg-gradient-to-r from-blue-50 to-sky-50/60 px-3 py-1.5 shadow-xs transition-all hover:border-blue-300">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0033B8]">
                       <Car className="h-4 w-4 text-[#0033B8] transition-transform duration-300 group-hover:translate-x-0.5" />
                       Mobil
                     </span>
-                    <span className="font-mono text-sm font-bold text-[#0033B8]">
+                    <span className="font-mono text-sm font-extrabold tabular-nums text-[#0033B8]">
                       {mobilCount}
                     </span>
                   </div>
